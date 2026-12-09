@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Womp</title>
+<meta name="claude:search" content="Womp is a push-your-luck number card game for 2 to 8 players on one phone passed round the table: flip cards one at a time and stop before you flip a number you already have, or it goes womp womp. Three decks (Classic, Vengeance, both mixed) with take-that action cards, optional computer players, framed cards on a cobalt card table.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Womp">
+<meta name="theme-color" content="#1a338f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Luckiest+Guy&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="cards.css">
+<style>
+/* VOICE party game night: loud colour, quick laughs, one groan (womp womp).
+   IDEA the card table itself: cobalt felt, the deck and the card just flipped by your thumb, every player's line above.
+   PICTURE the table: player lines with framed cards, the flipped card large, a stamp when someone busts.
+   COLOUR cobalt table, white framed cards, tomato backs, sunflower for whose turn and the Flip button.
+   TYPE Bagel Fat One for the name and headings, Luckiest Guy on the cards (the user's pick), Outfit for text.
+   LAYOUT one phone-height column up to 560px: header, what just happened, player lines (scroll), dock with deck, card and buttons. */
+:root{color-scheme:dark;--tb:#2140b0;--tb2:#1a338f;--ink:#fff;--dim:#c9d3ff;--tomato:#ee4b2b;--sun:#ffd23f;--row:#0a174d66}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--tb2);color:var(--ink);font:500 16px/1.45 Outfit,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;height:100%;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 6px) max(12px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 10px) max(12px,env(safe-area-inset-left));background:radial-gradient(130% 70% at 50% 0%,#3157d6,var(--tb) 50%,var(--tb2))}
+.wrap[hidden]{display:none}
+.btn{min-height:52px;padding:10px 16px;border-radius:16px;background:#ffffff22;font-weight:700;font-size:17px}
+.btn.go{background:var(--sun);color:#1d1a2b}
+.btn:disabled{opacity:.35;cursor:default}
+.btn:not(:disabled):active{transform:translateY(1px)}
+.wide{width:100%}
+h2{font:400 22px/1.1 'Bagel Fat One',system-ui;margin:18px 0 8px}
+/* home */
+.scroll{flex:1;overflow-y:auto;padding:0 2px 12px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:6px 0 4px}
+h1{font:400 clamp(52px,16vw,72px)/1 'Bagel Fat One',system-ui;margin:0}
+.fan{position:relative;width:142px;height:124px;margin-right:4px}
+.fan .card{--w:60px;position:absolute;top:22px}
+.fan .card:nth-child(1){left:6px;transform:rotate(-14deg)}
+.fan .card:nth-child(2){left:40px;top:12px;z-index:1}
+.fan .card:nth-child(3){left:74px;transform:rotate(14deg)}
+.hero p{grid-column:1/-1;color:var(--dim);margin:6px 0 0}
+#cont{margin-top:14px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;gap:6px;margin-bottom:6px}
+input,select{font:500 16px Outfit,system-ui;color:#fff;background:#0a174d88;border:1px solid #8fa3e6;border-radius:12px;min-height:44px;padding:0 10px;width:100%}
+option{color:#1d1a2b}
+.x{border-radius:12px;background:#ffffff14;display:grid;place-items:center}
+.x svg,.ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.x:disabled{opacity:.3}
+.eds{display:grid;gap:8px}
+.ed{text-align:left;padding:10px 14px;border-radius:16px;background:#ffffff14;border:2px solid transparent}
+.ed[aria-pressed=true]{border-color:var(--sun);background:#ffffff24}
+.ed small{color:var(--dim);font-size:13px}
+.ed span{display:block;font-size:14px;color:var(--dim)}
+#start{margin-top:10px}
+/* table */
+header{display:flex;align-items:center;gap:4px;min-height:44px}
+.logo{font:400 26px/1 'Bagel Fat One',system-ui;margin-right:6px}
+#meta{flex:1;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:var(--dim);font-weight:700;font-size:20px}
+#say{margin:2px 0 8px;min-height:2.9em;font-size:15px;line-height:1.4}
+#pls{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:2px 2px 8px;-webkit-overflow-scrolling:touch}
+.pr{flex:none;padding:8px 10px 10px;border-radius:16px;background:var(--row);border:2px solid transparent;transition:border-color .2s,opacity .2s}
+.pr.on{border-color:var(--sun);background:#0a174da8}
+.pr.stop,.pr.bust{opacity:.75}
+.ph{display:flex;align-items:center;gap:6px}
+.pn{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg{font:700 11px/1.7 Outfit,system-ui;padding:0 7px;border-radius:8px;background:#ffffff1f;color:var(--dim);font-style:normal;white-space:nowrap}
+.tg.st{background:#ffffff33;color:#fff}
+.bust .tg.st{background:var(--tomato)}
+.seven .tg.st{background:var(--sun);color:#1d1a2b}
+.ps{margin-left:auto;font:400 23px/1 'Luckiest Guy',system-ui;white-space:nowrap;letter-spacing:.02em}
+.ps small{font:700 13px Outfit,system-ui;color:var(--dim);margin-right:4px}
+.bar{height:4px;border-radius:2px;background:#ffffff1a;margin:6px 0 8px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--sun)}
+.cs{display:flex;flex-wrap:wrap;gap:4px;min-height:56px}
+.cs .card{--w:40px}
+.empty{font-size:13px;color:var(--dim);align-self:center}
+#dock{flex:none;padding-top:10px;border-top:1px solid #ffffff22}
+.dk{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:14px;align-items:center}
+#deck{position:relative;isolation:isolate;border-radius:8px}
+#deck .card{--w:62px}
+#deck::after{content:'';position:absolute;inset:0;border-radius:6px;background:#b92f14;transform:translate(4px,4px);z-index:-1}
+#left{position:absolute;right:-8px;bottom:-10px;z-index:2;min-width:28px;padding:1px 6px;border-radius:10px;background:#1d1a2b;font:700 12px/1.5 Outfit,system-ui;text-align:center}
+#slot{position:relative;width:88px;aspect-ratio:5/7;border-radius:10px;border:2px dashed #ffffff33}
+#slot .card{--w:100%;position:absolute;inset:0}
+#info{display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--dim)}
+#info .who{font:400 24px/1.05 'Bagel Fat One',system-ui;color:#fff;overflow-wrap:anywhere}
+.warn{color:#ffb39f}
+.row{display:flex;gap:10px;margin-top:12px}
+#hit{flex:2}#stop{flex:1}
+.stamp{position:absolute;left:50%;top:45%;z-index:5;font:400 30px/1 'Bagel Fat One',system-ui;color:var(--tomato);background:#fff;padding:4px 10px 6px;border-radius:12px;border:4px solid var(--tomato);transform:translate(-50%,-50%) rotate(-14deg);animation:stamp .4s cubic-bezier(.3,1.5,.5,1) both;pointer-events:none;white-space:nowrap}
+.stamp.win{color:#1d1a2b;background:var(--sun);border-color:#1d1a2b;font-size:22px}
+@keyframes stamp{0%{transform:translate(-50%,-50%) rotate(-14deg) scale(2.4);opacity:0}}
+/* sheets and toast */
+#sheet{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;background:#0009;animation:fade .2s}
+#sheet[hidden]{display:none}
+@keyframes fade{from{opacity:0}}
+.sh{width:100%;max-width:560px;max-height:88dvh;overflow:auto;background:#1b2f86;border-radius:22px 22px 0 0;padding:16px 16px calc(env(safe-area-inset-bottom) + 16px);box-shadow:0 -10px 30px #0007;animation:up .25s cubic-bezier(.2,.9,.3,1)}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.sh h2{margin:0 0 8px}
+.sh h3{font:700 15px/1.2 Outfit,system-ui;margin:14px 0 6px;color:var(--dim)}
+.sh p{margin:4px 0;font-size:15px;color:var(--dim)}
+.qh{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;margin-bottom:12px}
+.qh .card{--w:84px}
+.po{display:grid;gap:6px;width:100%;text-align:left;padding:10px 12px;border-radius:14px;background:#ffffff14;margin-bottom:8px;border:2px solid transparent}
+.po:active{border-color:var(--sun)}
+.po small{color:var(--dim);font-size:13px;font-weight:500}
+.po .cs{min-height:0}
+.po .card{--w:32px}
+.cpick{display:flex;flex-wrap:wrap;gap:8px}
+.cb{border-radius:9px;padding:3px;border:3px solid transparent}
+.cb .card{--w:58px}
+.cb.sel{border-color:var(--sun)}
+.acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.acts .btn{flex:1 1 130px}
+.sc{width:100%;border-collapse:collapse;font-size:15px}
+.sc th,.sc td{padding:8px 6px;text-align:left;border-bottom:1px solid #ffffff1a}
+.sc th{font-size:13px;color:var(--dim);font-weight:700}
+.sc th+th,.sc td+td{text-align:right;white-space:nowrap}
+.opt{display:flex;align-items:center;gap:10px;min-height:48px;font-size:16px}
+.opt input{width:22px;min-height:22px;height:22px;accent-color:var(--sun)}
+.rl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff14}
+.rl .card{--w:54px}
+.rl b{display:block}
+.rl span{font-size:14px;color:var(--dim)}
+.rules li{margin-bottom:6px;color:var(--dim)}
+.rules b{color:#fff}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 56px);z-index:30;transform:translateX(-50%);max-width:min(92vw,480px);padding:10px 16px;border-radius:14px;background:#1d1a2b;box-shadow:0 8px 24px #0006;font-size:15px;text-align:center}
+#toast[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.stamp,.sh,#sheet{animation:none}}
+</style>
+</head>
+<body class="framed nf-lucky">
+<div id="home" class="wrap">
+  <div class="scroll">
+    <div class="hero"><h1>Womp</h1><div class="fan" id="fan" aria-hidden="true"></div>
+      <p>Flip cards one at a time. Stop before you flip a number you already have, or it goes womp womp. One phone, passed round the table. First to 200 wins.</p></div>
+    <button class="btn go wide" id="cont" type="button" hidden>Continue the last game</button>
+    <h2>Players</h2>
+    <div id="plist"></div>
+    <button class="btn wide" id="addp" type="button">Add a player</button>
+    <h2>Deck</h2>
+    <div class="eds" id="eds"></div>
+  </div>
+  <button class="btn go wide" id="start" type="button">Start a new game</button>
+</div>
+
+<div id="app" class="wrap" hidden>
+  <header><b class="logo">Womp</b><span id="meta"></span>
+    <button class="ib" id="rulesb" type="button" aria-label="Rules and cards">?</button>
+    <button class="ib" id="setb" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></header>
+  <p id="say" aria-live="polite"></p>
+  <main id="pls"></main>
+  <footer id="dock">
+    <div class="dk"><button id="deck" type="button" aria-label="Flip the top card"></button><div id="slot"></div><div id="info"></div></div>
+    <div class="row"><button class="btn go" id="hit" type="button">Flip</button><button class="btn" id="stop" type="button">Stop</button></div>
+  </footer>
+</div>
+
+<div id="sheet" hidden><div class="sh" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status" hidden></div>
+
+<script type="module">
+import {CARDS, EDITIONS, deckOf, card, backCard, label, rule} from './cards.js';
+import * as G from './game.js';
+import {snd, play, womp} from './sound.js';
+{
+  const $ = s => document.querySelector(s);
+  const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const C = id => CARDS[id];
+  const X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const BOTS = ['Robo', 'Dot', 'Pip', 'Nova', 'Zed', 'Kit', 'Bix', 'Lu'];
+
+  const prefs = Object.assign({sound: true, odds: false, fast: false}, lsGet('womp-prefs'));
+  snd.on = prefs.sound;
+  const setup = Object.assign({pl: [{name: 'Player 1', type: 'p'}, {name: 'Player 2', type: 'p'}], ed: 'vengeance'}, lsGet('womp-setup'));
+  let S = null;
+  const ui = {gen: 0, q: null, res: null, endRes: null, think: null, justBust: null, sheet: null, lockHtml: null};
+  const nm = i => esc(S.pl[i].name);
+  const lbl = id => `<b>${label(C(id))}</b>`;
+  const T = ms => sleep(ms * (prefs.fast ? 0.45 : 1));
+
+  // ---- home: players and deck
+  const one = v => CARDS.find(c => c.t === 'n' && c.v === v && !c.sp);
+  $('#fan').innerHTML = [one(5), one(12), CARDS.find(c => c.v === 'snatch')].map(c => card(c)).join('');
+  function home() {
+    ui.gen++; S = null; ui.q = ui.res = ui.endRes = ui.lockHtml = null;
+    closeSheet();
+    $('#app').hidden = true; $('#home').hidden = false;
+    const sv = lsGet('womp-game');
+    $('#cont').hidden = !(sv && sv.S && !sv.S.over);
+    drawSetup();
+  }
+  function drawSetup() {
+    const types = [['p', 'Person'], ['easy', 'Computer, easy'], ['normal', 'Computer, normal']];
+    $('#plist').innerHTML = setup.pl.map((p, i) => `<div class="prow"><input type="text" id="pn${i}" data-i="${i}" maxlength="12" autocomplete="off" value="${esc(p.name)}" aria-label="Player ${i + 1} name"><select id="pt${i}" data-i="${i}" aria-label="Player ${i + 1} is">${types.map(([v, t]) => `<option value="${v}"${p.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select><button type="button" class="x" data-x="${i}" aria-label="Remove player ${i + 1}"${setup.pl.length < 3 ? ' disabled' : ''}>${X}</button></div>`).join('');
+    $('#addp').disabled = setup.pl.length >= 8;
+    $('#eds').innerHTML = Object.entries(EDITIONS).map(([k, e]) => `<button type="button" class="ed" data-ed="${k}" aria-pressed="${setup.ed === k}"><b>${e.name}</b> <small>${deckOf(k).length} cards</small><span>${e.txt}</span></button>`).join('');
+  }
+  const saveSetup = () => lsSet('womp-setup', setup);
+  const edit = e => { const i = +e.target.dataset.i; if (!setup.pl[i]) return; if (e.target.tagName === 'INPUT') setup.pl[i].name = e.target.value.slice(0, 12); else setup.pl[i].type = e.target.value; saveSetup(); };
+  $('#plist').addEventListener('input', edit);
+  $('#plist').addEventListener('change', edit);
+  $('#plist').addEventListener('click', e => { const x = e.target.closest('[data-x]'); if (!x || setup.pl.length < 3) return; setup.pl.splice(+x.dataset.x, 1); saveSetup(); drawSetup(); });
+  $('#addp').addEventListener('click', () => { if (setup.pl.length >= 8) return; setup.pl.push({name: `Player ${setup.pl.length + 1}`, type: 'p'}); saveSetup(); drawSetup(); });
+  $('#eds').addEventListener('click', e => { const b = e.target.closest('[data-ed]'); if (!b) return; setup.ed = b.dataset.ed; saveSetup(); drawSetup(); });
+  $('#start').addEventListener('click', () => {
+    const pl = setup.pl.map((p, i) => ({name: p.name.trim() || (p.type === 'p' ? `Player ${i + 1}` : BOTS[i]), bot: p.type === 'p' ? null : p.type}));
+    S = G.newGame(pl, Date.now(), setup.ed);
+    run();
+  });
+  $('#cont').addEventListener('click', () => { const sv = lsGet('womp-game'); if (!sv || !sv.S) return home(); S = sv.S; run(); });
+
+  // ---- running a game: the engine asks and shows through io; a quit or new game makes the old run's io go silent
+  const never = new Promise(() => {});
+  function run() {
+    const gen = ++ui.gen;
+    ui.q = ui.res = ui.endRes = ui.lockHtml = ui.think = null;
+    closeSheet();
+    $('#home').hidden = true; $('#app').hidden = false;
+    $('#slot').innerHTML = '';
+    say('');
+    render();
+    const live = () => gen === ui.gen;
+    G.playGame(S, {
+      ask: (S2, q) => live() ? new Promise(res => { ui.q = q; ui.res = res; ui.think = null; render(); askUI(q); }) : never,
+      show: (S2, ev) => live() ? show(ev) : never,
+      save: S2 => { if (live()) lsSet('womp-game', {v: 1, S: S2}); }
+    }).catch(err => { console.error(err); toast('Something went wrong: ' + err.message); });
+  }
+  function answer(a) {
+    const r = ui.res;
+    if (!r) return;
+    ui.res = ui.q = null; ui.lockHtml = null;
+    closeSheet();
+    dock();
+    r(a);
+  }
+
+  // ---- drawing the table
+  function say(h) { $('#say').innerHTML = h; }
+  function row(i) {
+    const P = S.pl[i], st = S.seven === i ? 'seven' : P.st, rs = G.roundScore(S, i);
+    const on = (ui.q && ui.q.p === i) || ui.think === i;
+    const chip = {stop: 'Stopped', bust: 'Bust', seven: 'Full Seven'}[st];
+    const up = st !== 'bust' || ui.justBust === i;
+    return `<div class="pr ${st}${on ? ' on' : ''}" data-p="${i}"><div class="ph"><b class="pn">${esc(P.name)}</b>${P.bot ? '<i class="tg">computer</i>' : ''}${S.dealer === i ? '<i class="tg">dealer</i>' : ''}${chip ? `<i class="tg st">${chip}</i>` : ''}<span class="ps">${st === 'bust' ? '' : `<small>+${rs}</small>`}${P.score}</span></div>` +
+      `<div class="bar"><i style="width:${Math.min(100, P.score / G.WIN * 100)}%"></i></div><div class="cs">${P.line.map(id => card(C(id), up)).join('') || '<span class="empty">No cards yet</span>'}</div></div>`;
+  }
+  function render() {
+    if (!S) return;
+    $('#meta').textContent = `Round ${S.round} · ${EDITIONS[S.ed].name} · to ${G.WIN}`;
+    $('#pls').innerHTML = S.pl.map((P, i) => row(i)).join('');
+    const on = $('#pls .pr.on');
+    if (on) on.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    dock();
+  }
+  function dock() {
+    if (!S) return;
+    if (!$('#deck .card')) $('#deck').innerHTML = backCard() + '<span id="left"></span>';
+    $('#left').textContent = S.deck.length;
+    const q = ui.q, me = q && q.k === 'hit' ? q.p : null;
+    let h;
+    if (me != null) {
+      const P = S.pl[me], odds = Math.round(G.bustOdds(S, me) * 100);
+      h = `<b class="who">${esc(P.name)}</b><span>Flip or stop? Your line is worth ${G.roundScore(S, me)}.</span>` +
+        (prefs.odds ? `<span>${odds}% chance of a repeat${G.hasLifeline(P) ? ', but your Lifeline is ready' : ''}.</span>` : '') +
+        (q.opts.includes('stop') ? '' : `<span class="warn">Zilch: you can't stop.</span>`);
+    } else if (ui.think != null) h = `<b class="who">${nm(ui.think)}</b><span>is thinking…</span>`;
+    else if (q) h = `<b class="who">${nm(q.p)}</b><span>choose on the card sheet.</span>`;
+    else h = `<span>${S.over ? 'Game over.' : ''}</span>`;
+    $('#info').innerHTML = h;
+    $('#hit').disabled = me == null;
+    $('#stop').disabled = me == null || !q.opts.includes('stop');
+  }
+  $('#hit').addEventListener('click', () => { if (ui.q && ui.q.k === 'hit') answer('hit'); });
+  $('#deck').addEventListener('click', () => { if (ui.q && ui.q.k === 'hit') answer('hit'); });
+  $('#stop').addEventListener('click', () => { if (ui.q && ui.q.k === 'hit' && ui.q.opts.includes('stop')) answer('stop'); });
+
+  let lastFlip = null;
+  function flipSlot(id) {
+    lastFlip = id;
+    const s = $('#slot');
+    s.innerHTML = card(C(id), false, 'lift');
+    const el = s.firstElementChild;
+    void el.offsetWidth;
+    el.classList.add('up');
+    play('flip');
+  }
+  const stamp = (t, win) => $('#slot').insertAdjacentHTML('beforeend', `<div class="stamp${win ? ' win' : ''}">${t}</div>`);
+
+  // ---- what happened, with time to see it
+  async function show(ev) {
+    const p = ev.p, who = p != null ? nm(p) : '';
+    switch (ev.k) {
+      case 'round': $('#slot').innerHTML = ''; lastFlip = null; say(`Round ${ev.r}. ${nm(ev.dealer)} deals one card to each player.`); render(); return T(1000);
+      case 'think': ui.think = p; render(); return T(ev.q.k === 'hit' ? 550 : 750);
+      case 'flip': ui.think = null; flipSlot(ev.id); say(`${who} flips ${lbl(ev.id)}.`); render(); return T(750);
+      case 'bust': {
+        ui.justBust = p; render();
+        if (lastFlip === ev.id) $('#slot .card')?.classList.add('womp');
+        stamp('Womp!'); womp();
+        say(`${who} gets a second ${C(ev.id).v}. Bust: nothing this round. Womp womp.`);
+        document.querySelectorAll(`.pr[data-p="${p}"] .card`).forEach((x, i) => setTimeout(() => x.classList.remove('up'), 500 + i * 90));
+        await T(1800);
+        ui.justBust = null;
+        return;
+      }
+      case 'seven': play('win'); stamp('Full Seven!', true); say(`${who} has seven different numbers: Full Seven, +15! The round ends.`); render(); return T(1900);
+      case 'cat': say(`Black cat! ${who}'s other cards are gone.`); render(); return T(1200);
+      case 'saved': play('slide'); stamp('Saved!', true); say(`${who}'s Lifeline takes the second ${C(ev.id).v}. Still in!`); render(); return T(1300);
+      case 'give': say(ev.t === p ? `${who} keeps ${lbl(ev.id)}.` : `${who} gives ${lbl(ev.id)} to ${nm(ev.t)}.`); render(); return T(900);
+      case 'act': say(`${who} plays ${lbl(ev.id)} on ${ev.t === p ? 'themselves' : nm(ev.t)}.`); render(); return T(1000);
+      case 'stop': say(ev.chilled ? `${who} is chilled and stops with ${G.roundScore(S, p)}.` : ev.nudged ? `${who} must stop now, with ${G.roundScore(S, p)}.` : `${who} stops with ${G.roundScore(S, p)}.`); render(); return T(650);
+      case 'snatch': play('slide'); say(`${who} snatches ${lbl(ev.id)} from ${nm(ev.from)}.`); render(); return T(1000);
+      case 'toss': say(`${who} tosses ${ev.from === p ? 'their own' : nm(ev.from) + "'s"} ${lbl(ev.id)}.`); render(); return T(1000);
+      case 'switch': play('slide'); say(`${who} switches ${nm(ev.pa)}'s ${lbl(ev.a)} with ${nm(ev.pb)}'s ${lbl(ev.b)}.`); render(); return T(1100);
+      case 'fizzle': say(`${lbl(ev.id)} has no one to use it on, so it is thrown away.`); render(); return T(900);
+      case 'reshuffle': play('slide'); toast('The deck ran out: the discard pile is shuffled into a new deck.'); return;
+      case 'end': {
+        ui.think = null; render();
+        const top = Math.max(...S.pl.map(P => P.score)), last = top >= G.WIN && S.pl.filter(P => P.score === top).length === 1;
+        const rows = S.pl.map((P, i) => `<tr><td>${esc(P.name)}</td><td>${S.seven === i ? 'Full Seven ' : P.st === 'bust' ? 'Bust ' : ''}+${ev.rs[i]}</td><td>${P.score}</td></tr>`).join('');
+        const h = `<h2>Round ${S.round} scores</h2>${top >= G.WIN && !last ? '<p>A tie at the top: one more round.</p>' : ''}<table class="sc"><thead><tr><th>Player</th><th>This round</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><div class="acts"><button class="btn go" type="button" data-end>${last ? 'See the winner' : 'Next round'}</button></div>`;
+        if (S.pl.every(P => P.bot)) { openSheet(h, 'info'); await T(2500); closeSheet(); return; }
+        return new Promise(res => { ui.endRes = res; openSheet(h, 'lock'); });
+      }
+      case 'over': {
+        play('win');
+        const order = S.pl.map((P, i) => i).sort((a, b) => S.pl[b].score - S.pl[a].score);
+        say(`${ev.win.map(nm).join(' and ')} wins the game!`);
+        openSheet(`<h2>${ev.win.map(nm).join(' and ')} wins!</h2><p>After ${S.round} rounds.</p><table class="sc"><thead><tr><th>Player</th><th>Total</th></tr></thead><tbody>${order.map(i => `<tr><td>${nm(i)}</td><td>${S.pl[i].score}</td></tr>`).join('')}</tbody></table><div class="acts"><button class="btn" type="button" data-m="menu">Menu</button><button class="btn go" type="button" data-m="again">Play again</button></div>`, 'info');
+        return;
+      }
+    }
+  }
+
+  // ---- a person chooses: the player for a card, or a card on the table
+  function askUI(q) {
+    if (q.k === 'hit') return dock();
+    const c = C(q.id), me = q.p;
+    const who = i => i === me ? 'You' : nm(i);
+    let title, body;
+    if (q.k === 'give') {
+      title = c.t === 'm' ? `Who gets ${label(c)}?` : c.v === 'lifeline' ? 'You already have a Lifeline. Who gets this one?' : `Who do you play ${label(c)} on?`;
+      body = q.opts.map(i => `<button type="button" class="po" data-a="${i}"><b>${who(i)}</b><small>${S.pl[i].st === 'stop' ? 'Stopped, ' : ''}${G.roundScore(S, i)} this round, ${S.pl[i].score} in all</small><span class="cs">${S.pl[i].line.map(id => card(C(id))).join('')}</span></button>`).join('');
+    } else {
+      title = c.v === 'snatch' ? 'Take one card into your line' : c.v === 'toss' ? 'Pick a card to throw away' : q.step === 1 ? 'Switch: pick the first card' : `Switch ${label(C(q.first))} with which card?`;
+      body = S.pl.map((P, i) => {
+        const cs = P.line.filter(id => q.opts.includes(id) || id === q.first);
+        return cs.length ? `<h3>${who(i) === 'You' ? 'Your line' : nm(i)}</h3><div class="cpick">${cs.map(id => id === q.first ? `<span class="cb sel">${card(C(id))}</span>` : `<button type="button" class="cb" data-a="${id}" aria-label="${esc(label(C(id)))}">${card(C(id))}</button>`).join('')}</div>` : '';
+      }).join('');
+    }
+    openSheet(`<div class="qh">${card(c)}<div><h2>${nm(me)}: ${title}</h2><p>${rule(c)}</p></div></div>${body}`, 'lock');
+  }
+
+  // ---- sheets, settings, rules
+  function openSheet(h, kind) {
+    $('#sheet .sh').innerHTML = h;
+    $('#sheet').hidden = false;
+    $('#sheet .sh').scrollTop = 0;
+    ui.sheet = kind;
+    if (kind === 'lock') ui.lockHtml = h;
+  }
+  function closeSheet() { $('#sheet').hidden = true; ui.sheet = null; }
+  function closeInfo() { closeSheet(); if (ui.lockHtml) openSheet(ui.lockHtml, 'lock'); }
+  $('#sheet').addEventListener('click', e => {
+    const a = e.target.closest('[data-a]'), m = e.target.closest('[data-m]');
+    if (a && ui.res && ui.sheet === 'lock') return answer(+a.dataset.a);
+    if (e.target.closest('[data-end]') && ui.endRes) { const r = ui.endRes; ui.endRes = null; ui.lockHtml = null; closeSheet(); return r(); }
+    if (m) {
+      const k = m.dataset.m;
+      if (k === 'close') return closeInfo();
+      if (k === 'menu' || k === 'quit') return home();
+      if (k === 'again') { S = G.newGame(S.pl.map(P => ({name: P.name, bot: P.bot})), Date.now(), S.ed); return run(); }
+    }
+    if (e.target.id === 'sheet' && ui.sheet === 'info') closeInfo();
+  });
+  $('#sheet').addEventListener('change', e => {
+    const k = {'o-snd': 'sound', 'o-odds': 'odds', 'o-fast': 'fast'}[e.target.id];
+    if (!k) return;
+    prefs[k] = e.target.checked;
+    snd.on = prefs.sound;
+    lsSet('womp-prefs', prefs);
+    dock();
+  });
+  $('#setb').addEventListener('click', () => openSheet(`<h2>Settings</h2>
+    <label class="opt"><input type="checkbox" id="o-snd"${prefs.sound ? ' checked' : ''}>Sound</label>
+    <label class="opt"><input type="checkbox" id="o-odds"${prefs.odds ? ' checked' : ''}>Show the chance of a repeat</label>
+    <label class="opt"><input type="checkbox" id="o-fast"${prefs.fast ? ' checked' : ''}>Quick computer players</label>
+    <p>The game is saved after every turn. Quit and come back with Continue.</p>
+    <div class="acts"><button class="btn" type="button" data-m="quit">Quit to menu</button><button class="btn go" type="button" data-m="close">Done</button></div>`, 'info'));
+  const uniq = list => { const s = new Set(); return list.filter(c => { const k = c.t + c.v + c.sp; return !s.has(k) && s.add(k); }); };
+  $('#rulesb').addEventListener('click', () => {
+    const cs = uniq(deckOf(S.ed).map(i => C(i)).filter(c => c.sp || c.t !== 'n'));
+    openSheet(`<h2>How to play</h2><ul class="rules">
+      <li>On your turn, <b>flip</b> a card or <b>stop</b> and keep what your line is worth.</li>
+      <li>A number you already have is a <b>bust</b>: nothing this round.</li>
+      <li>Seven different numbers is a <b>Full Seven</b>: +15 and the round ends at once.</li>
+      <li>Score: numbers, then Double, then Halve, then Plus and Minus cards (not below 0), then +15.</li>
+      <li>First to ${G.WIN} at the end of a round wins. A tie at the top plays another round.</li>
+      <li>The deck carries on from round to round. When it runs out, the discards are shuffled in.</li></ul>
+      <h3>${EDITIONS[S.ed].name} deck, ${S.total} cards: numbers 0 to ${deckOf(S.ed).some(i => C(i).v === 13) ? 13 : 12}, each number N has N copies (and one 0)</h3>
+      ${cs.map(c => `<div class="rl">${card(c)}<div><b>${label(c)}</b><span>${rule(c)}</span></div></div>`).join('')}
+      <div class="acts"><button class="btn go" type="button" data-m="close">Back to the game</button></div>`, 'info');
+  });
+  function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600); }
+
+  home();
+  // the home-screen copy works offline
+  if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

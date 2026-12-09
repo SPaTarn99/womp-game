@@ -1,0 +1,4 @@
+Sounds for Womp. All free for any use, games included, with no credit required.
+- flip.mp3, win.mp3, slide.mp3: copied from the Unseen game (tasks/2026-12-07-unseen-number-game/sounds/), Earshot 1.0.0 renders
+  (custom/card_pop, ui/success, film/slide). Earshot output is free for any use; its source recordings are CC0.
+- womp womp: no file. sound.js plays it with Web Audio (two falling muted-trombone notes).

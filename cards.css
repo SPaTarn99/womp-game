@@ -1,0 +1,96 @@
+/* Womp cards. Set --w on .card; inside, 100cqw is the card's width, so one design draws at every size.
+   Number faces: white stock, one hue per number on a halftone disc. Minus cards sunflower, Plus mint, Vengeance actions
+   hot pink, Classic actions lilac, backs tomato with sound-wave rings.
+   Two looks: round 1 (the base rules) and .framed on any ancestor: a double-rule frame broken by an index tab at the
+   top left and a pip pill at the bottom, and sticker numerals (light fill, ink outline, hard ink drop).
+   Numeral font: a .nf-* class on any ancestor (Bagel Fat One by default). */
+.card{--w:90px;width:var(--w);aspect-ratio:5/7;flex:none;position:relative;container-type:inline-size;perspective:700px;font-family:var(--nf,'Bagel Fat One'),system-ui,sans-serif}
+.nf-bagel{--nf:'Bagel Fat One';--nz:1;--nz2:1;--ls2:-1.5cqw}
+.nf-lucky{--nf:'Luckiest Guy';--nz:1.08;--nz2:1.08;--ls2:-.5cqw}
+.nf-titan{--nf:'Titan One';--nz:1;--nz2:.98;--ls2:-1cqw}
+.nf-bungee{--nf:'Bungee';--nz:.92;--nz2:.8;--ls2:-1cqw}
+.card .in{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .55s cubic-bezier(.25,1.3,.45,1);transform:rotateY(180deg)}
+.card.up .in{transform:rotateY(0deg)}
+.fc,.bk{position:absolute;inset:0;border-radius:8cqw;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.bk{transform:rotateY(180deg);background:repeating-radial-gradient(circle at 50% 50%,#ee4b2b 0 5cqw,#f46a4c 5cqw 9cqw);box-shadow:inset 0 0 0 3.5cqw #fff6ee,0 1px 0 rgba(29,26,43,.25),0 4px 10px rgba(150,30,10,.35)}
+.wm{font-family:'Bagel Fat One',system-ui,sans-serif;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-14deg);padding:3cqw 7cqw 4cqw;border-radius:40cqw;background:#fff6ee;color:#d63a1c;font-size:21cqw;line-height:1;white-space:nowrap;box-shadow:0 1.2cqw 0 #b92f14}
+
+/* faces; the shadow takes the card's own colour */
+.fc{--k:oklch(50% .16 var(--h,250));--k2:oklch(68% .16 var(--h,250));--face:#fffdf9;background:var(--face);color:var(--k);box-shadow:0 1px 0 rgba(29,26,43,.25),0 4px 10px color-mix(in oklab,var(--k) 40%,rgba(8,14,60,.4))}
+.ix{position:absolute;top:5cqw;left:7cqw;font-style:normal;font-size:16cqw;line-height:1}
+.disc{position:absolute;left:50%;top:46%;width:72cqw;height:72cqw;transform:translate(-50%,-50%);border-radius:50%;background:color-mix(in oklab,var(--k) 13%,#fff)}
+.disc::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,var(--k) 0 .9cqw,transparent 1.2cqw) 0 0/4.2cqw 4.2cqw;opacity:.4;-webkit-mask:radial-gradient(circle,transparent 38%,#000 72%);mask:radial-gradient(circle,transparent 38%,#000 72%)}
+.big{position:absolute;left:0;right:0;top:46%;transform:translateY(-50%);text-align:center;font-weight:400;font-size:calc(54cqw * var(--nz,1));line-height:1;color:var(--k);text-shadow:0 1.6cqw 0 color-mix(in oklab,var(--k) 55%,#000)}
+.big.w2{font-size:calc(40cqw * var(--nz2,1));letter-spacing:var(--ls2,-1.5cqw)}
+.big.u{text-decoration:underline;text-decoration-thickness:3cqw;text-underline-offset:3cqw}
+.pips{position:absolute;left:10cqw;right:10cqw;top:104cqw;display:flex;justify-content:center;gap:1.6cqw}
+.pips i{width:3.6cqw;height:3.6cqw;border-radius:50%;background:var(--k);opacity:.7}
+.tag{position:absolute;left:4cqw;right:4cqw;top:113cqw;text-align:center;font-style:normal;font-size:12cqw;line-height:1.1;color:var(--k);white-space:nowrap}
+.zero{--k:#5b5870;--k2:#9a96b4}
+/* specials */
+.zilch{--face:#1d1a2b;--k:#fffdf9}
+.zilch .disc{background:none;border:5cqw solid #ee4b2b}
+.zilch .disc::after{display:none}
+.zilch .big{text-shadow:0 1.6cqw 0 #ee4b2b}
+.zilch .tag{color:#ff8a70}
+.cat{--k:#1d1a2b}
+.clover{--k:#23803d}
+.art{background:none;width:84cqw;height:84cqw;top:42%}
+.art::after{display:none}
+.cat .big,.clover .big{color:#fff;text-shadow:0 1.2cqw 0 rgba(0,0,0,.35);top:49%}
+.cat .big{font-size:calc(46cqw * var(--nz,1))}
+.clover .big{font-size:calc(34cqw * var(--nz2,1))}
+/* score cards and actions */
+.mod{--face:#ffd23f;--k:#1d1a2b}
+.mod .disc{background:#fff3b8}
+.mod .big{text-shadow:0 1.6cqw 0 #c99a00}
+.mod.plus{--face:#5fe3a1}
+.mod.plus .disc{background:#d2f8e4}
+.mod.plus .big{text-shadow:0 1.6cqw 0 #2a9d63}
+.act{--face:#ff5fa2;--k:#1d1a2b}
+.act.cl{--face:#b79bff}
+.ico{position:absolute;left:50%;top:44%;width:56cqw;height:56cqw;transform:translate(-50%,-50%);fill:none;stroke:#1d1a2b;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;padding:9cqw;border-radius:50%;background:#ffd0e4;box-sizing:content-box}
+.act.cl .ico{background:#e9e0ff}
+.act .tag{top:104cqw;font-size:15cqw}
+
+/* framed look */
+.framed .fc::before{content:'';position:absolute;inset:4cqw;border:1.4cqw solid var(--k);border-radius:5cqw;pointer-events:none}
+.framed .fc::after{content:'';position:absolute;inset:7.2cqw;border:.5cqw solid color-mix(in oklab,var(--k) 35%,transparent);border-radius:2.2cqw;pointer-events:none}
+.framed .zilch::before{border-color:#ee4b2b}
+.framed .ix{top:1.4cqw;left:1.4cqw;z-index:1;min-width:20cqw;padding:2.4cqw 2.6cqw 1.8cqw;border:1.3cqw solid var(--face);border-radius:5cqw 2cqw 5cqw 2cqw;background:var(--k);color:var(--face);font-size:13cqw;text-align:center}
+.framed .pips{top:auto;bottom:1.6cqw;left:50%;right:auto;z-index:1;transform:translateX(-50%);padding:2cqw 3.2cqw;border:1.3cqw solid var(--face);border-radius:9cqw;background:var(--k);gap:1.4cqw}
+.framed .pips i{width:3.2cqw;height:3.2cqw;background:var(--face);opacity:1}
+.framed .tag{top:auto;bottom:13cqw;font-size:10.5cqw}
+.framed .big{color:var(--k2);-webkit-text-stroke:4.6cqw #1d1a2b;paint-order:stroke fill;text-shadow:0 3cqw 0 #1d1a2b}
+.framed .zilch .big{color:#fffdf9;-webkit-text-stroke-color:#ee4b2b;text-shadow:0 3cqw 0 #ee4b2b}
+.framed .cat .big{color:#fff;-webkit-text-stroke:0;text-shadow:0 1.2cqw 0 rgba(0,0,0,.35)}
+.framed .clover .big{color:#fff;-webkit-text-stroke:3.6cqw #155c26;text-shadow:0 2cqw 0 #155c26}
+.framed .mod .big{color:#fff}
+.framed .act .tag{bottom:8.5cqw;font-size:13.5cqw}
+.framed .ico{box-shadow:0 0 0 1cqw #1d1a2b}
+
+/* small: in a player's line only the big mark shows */
+@container (max-width:70px){
+  .ix,.pips,.tag{display:none}
+  .big{font-size:calc(64cqw * var(--nz,1));top:50%}
+  .big.w2{font-size:calc(48cqw * var(--nz2,1));letter-spacing:-2cqw}
+  .disc{width:88cqw;height:88cqw;top:50%}
+  .art{width:96cqw;height:96cqw}
+  .cat .big{font-size:calc(54cqw * var(--nz,1));top:55%}
+  .clover .big{font-size:calc(40cqw * var(--nz2,1));top:52%}
+  .ico{width:60cqw;height:60cqw;top:50%;padding:6cqw}
+  .wm{font-size:26cqw;padding:2cqw 5cqw 3cqw}
+  .framed .fc::before{inset:5cqw;border-width:2.6cqw;border-radius:6cqw}
+  .framed .fc::after{display:none}
+  .framed .big{-webkit-text-stroke-width:7cqw;text-shadow:0 4cqw 0 #1d1a2b}
+  .framed .zilch .big{text-shadow:0 3.5cqw 0 #ee4b2b}
+}
+
+/* motion: the flip itself is the transition on .in; these add the lift, the groan and the arrival */
+.card.lift{animation:lift .6s cubic-bezier(.2,.8,.3,1)}
+@keyframes lift{0%{transform:translate(-55%,6%) rotate(-10deg) scale(.85)}45%{transform:translateY(-9%) scale(1.1)}100%{transform:none}}
+.card.womp{animation:womp .7s ease-in-out}
+@keyframes womp{10%,50%{transform:translateX(-7%) rotate(-4deg)}30%,70%{transform:translateX(7%) rotate(4deg)}90%{transform:translateY(4%) scale(.96)}}
+.card.pop{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.3);opacity:0}}
+@media (prefers-reduced-motion:reduce){.card .in{transition:none}.card.lift,.card.womp,.card.pop{animation:none}}
