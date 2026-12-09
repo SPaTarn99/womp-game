@@ -128,12 +128,17 @@ header{display:flex;align-items:center;gap:4px;min-height:44px}
 .sc th+th,.sc td+td{text-align:right;white-space:nowrap}
 .opt{display:flex;align-items:center;gap:10px;min-height:48px;font-size:16px}
 .opt input{width:22px;min-height:22px;height:22px;accent-color:var(--sun)}
+.note{color:var(--dim);font-size:14px;margin:0 0 10px}
 .rl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff14}
 .rl .card{--w:54px}
 .rl b{display:block}
 .rl span{font-size:14px;color:var(--dim)}
 .rules li{margin-bottom:6px;color:var(--dim)}
 .rules b{color:#fff}
+.fl{display:grid;gap:4px;margin:10px 0;font-size:14px;color:var(--dim)}
+.sh .rcode{font:400 46px/1 'Luckiest Guy',system-ui;letter-spacing:.14em;text-align:center;color:var(--sun);margin:10px 0 4px;-webkit-user-select:text;user-select:text}
+.wl{margin:6px 0;padding-left:22px}
+.two{display:flex;gap:8px}.two .btn{flex:1}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 56px);z-index:30;transform:translateX(-50%);max-width:min(92vw,480px);padding:10px 16px;border-radius:14px;background:#1d1a2b;box-shadow:0 8px 24px #0006;font-size:15px;text-align:center}
 #toast[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.stamp,.sh,#sheet{animation:none}}
@@ -150,6 +155,9 @@ header{display:flex;align-items:center;gap:4px;min-height:44px}
     <button class="btn wide" id="addp" type="button">Add a player</button>
     <h2>Deck</h2>
     <div class="eds" id="eds"></div>
+    <h2>Play with friends</h2>
+    <p class="note">Each on your own phone, over 4G, 5G or Wi-Fi. One of you hosts and keeps Womp open; the others join with the room code.</p>
+    <div class="two"><button class="btn" id="joinb" type="button">Join a room</button><button class="btn" id="hostb" type="button">Host a room</button></div>
   </div>
   <button class="btn go wide" id="start" type="button">Start a new game</button>
 </div>
@@ -186,8 +194,11 @@ import {snd, play, womp} from './sound.js';
   const prefs = Object.assign({sound: true, odds: false, fast: false}, lsGet('womp-prefs'));
   snd.on = prefs.sound;
   const setup = Object.assign({pl: [{name: 'Player 1', type: 'p'}, {name: 'Player 2', type: 'p'}], ed: 'vengeance'}, lsGet('womp-setup'));
-  let S = null;
-  const ui = {gen: 0, q: null, res: null, endRes: null, think: null, justBust: null, sheet: null, lockHtml: null};
+  let S = null, NET = null, me = null; // NET: the online room this phone is in; me: this phone's seat there
+  const ui = {gen: 0, q: null, res: null, qid: 0, sent: -1, endRes: null, think: null, justBust: null, sheet: null, lockHtml: null};
+  // pass-and-play: every seat is played on this phone; in a room only this phone's own seat
+  const local = p => !NET || p === me;
+  const guest = () => NET && !NET.host;
   const nm = i => esc(S.pl[i].name);
   const lbl = id => `<b>${label(C(id))}</b>`;
   const T = ms => sleep(ms * (prefs.fast ? 0.45 : 1));
@@ -196,7 +207,7 @@ import {snd, play, womp} from './sound.js';
   const one = v => CARDS.find(c => c.t === 'n' && c.v === v && !c.sp);
   $('#fan').innerHTML = [one(5), one(12), CARDS.find(c => c.v === 'snatch')].map(c => card(c)).join('');
   function home() {
-    ui.gen++; S = null; ui.q = ui.res = ui.endRes = ui.lockHtml = null;
+    ui.gen++; S = null; me = null; ui.q = ui.res = ui.endRes = ui.lockHtml = null;
     closeSheet();
     $('#app').hidden = true; $('#home').hidden = false;
     const sv = lsGet('womp-game');
@@ -235,16 +246,26 @@ import {snd, play, womp} from './sound.js';
     render();
     const live = () => gen === ui.gen;
     G.playGame(S, {
-      ask: (S2, q) => live() ? new Promise(res => { ui.q = q; ui.res = res; ui.think = null; render(); askUI(q); }) : never,
-      show: (S2, ev) => live() ? show(ev) : never,
-      save: S2 => { if (live()) lsSet('womp-game', {v: 1, S: S2}); }
+      ask: (S2, q) => live() ? new Promise(res => { ui.q = q; ui.res = res; ui.qid++; ui.think = null; render(); share(); if (local(q.p)) askUI(q); }) : never,
+      show: (S2, ev) => { if (!live()) return never; share(ev); return show(ev); },
+      save: S2 => { if (live()) NET ? saveRoom() : lsSet('womp-game', {v: 1, S: S2}); }
     }).catch(err => { console.error(err); toast('Something went wrong: ' + err.message); });
   }
   function answer(a) {
+    if (guest()) {
+      if (!ui.q || ui.sent === ui.qid) return;
+      NET.R?.send({t: 'ans', f: myId, qid: ui.qid, v: a});
+      ui.sent = ui.qid; ui.lockHtml = null;
+      if (ui.sheet === 'lock') closeSheet();
+      dock();
+      // an answer lost on the way: the question comes back after a few seconds
+      clearTimeout(ui.st); ui.st = setTimeout(() => { if (NET && ui.q && ui.sent === ui.qid) { ui.sent = -1; dock(); askUI(ui.q); } }, 5000);
+      return;
+    }
     const r = ui.res;
     if (!r) return;
     ui.res = ui.q = null; ui.lockHtml = null;
-    closeSheet();
+    if (ui.sheet === 'lock') closeSheet();
     dock();
     r(a);
   }
@@ -256,38 +277,41 @@ import {snd, play, womp} from './sound.js';
     const on = (ui.q && ui.q.p === i) || ui.think === i;
     const chip = {stop: 'Stopped', bust: 'Bust', seven: 'Full Seven'}[st];
     const up = st !== 'bust' || ui.justBust === i;
-    return `<div class="pr ${st}${on ? ' on' : ''}" data-p="${i}"><div class="ph"><b class="pn">${esc(P.name)}</b>${P.bot ? '<i class="tg">computer</i>' : ''}${S.dealer === i ? '<i class="tg">dealer</i>' : ''}${chip ? `<i class="tg st">${chip}</i>` : ''}<span class="ps">${st === 'bust' ? '' : `<small>+${rs}</small>`}${P.score}</span></div>` +
+    return `<div class="pr ${st}${on ? ' on' : ''}" data-p="${i}"><div class="ph"><b class="pn">${esc(P.name)}</b>${NET && i === me ? '<i class="tg">you</i>' : ''}${P.bot ? '<i class="tg">computer</i>' : ''}${S.dealer === i ? '<i class="tg">dealer</i>' : ''}${chip ? `<i class="tg st">${chip}</i>` : ''}<span class="ps">${st === 'bust' ? '' : `<small>+${rs}</small>`}${P.score}</span></div>` +
       `<div class="bar"><i style="width:${Math.min(100, P.score / G.WIN * 100)}%"></i></div><div class="cs">${P.line.map(id => card(C(id), up)).join('') || '<span class="empty">No cards yet</span>'}</div></div>`;
   }
   function render() {
     if (!S) return;
-    $('#meta').textContent = `Round ${S.round} · ${EDITIONS[S.ed].name} · to ${G.WIN}`;
+    meta();
     $('#pls').innerHTML = S.pl.map((P, i) => row(i)).join('');
     const on = $('#pls .pr.on');
     if (on) on.scrollIntoView({block: 'nearest', behavior: 'smooth'});
     dock();
   }
+  function meta() { if (S) $('#meta').textContent = `${NET ? `Room ${NET.code}${NET.st === 'online' ? '' : ' (connecting)'} · ` : ''}Round ${S.round} · ${EDITIONS[S.ed].name} · to ${G.WIN}`; }
   function dock() {
     if (!S) return;
     if (!$('#deck .card')) $('#deck').innerHTML = backCard() + '<span id="left"></span>';
     $('#left').textContent = S.deck.length;
-    const q = ui.q, me = q && q.k === 'hit' ? q.p : null;
+    const q = ui.q, sent = q && ui.sent === ui.qid, turn = q && q.k === 'hit' && local(q.p) && !sent ? q.p : null;
     let h;
-    if (me != null) {
-      const P = S.pl[me], odds = Math.round(G.bustOdds(S, me) * 100);
-      h = `<b class="who">${esc(P.name)}</b><span>Flip or stop? Your line is worth ${G.roundScore(S, me)}.</span>` +
+    if (turn != null) {
+      const P = S.pl[turn], odds = Math.round(G.bustOdds(S, turn) * 100);
+      h = `<b class="who">${esc(P.name)}</b><span>Flip or stop? Your line is worth ${G.roundScore(S, turn)}.</span>` +
         (prefs.odds ? `<span>${odds}% chance of a repeat${G.hasLifeline(P) ? ', but your Lifeline is ready' : ''}.</span>` : '') +
         (q.opts.includes('stop') ? '' : `<span class="warn">Zilch: you can't stop.</span>`);
     } else if (ui.think != null) h = `<b class="who">${nm(ui.think)}</b><span>is thinking…</span>`;
+    else if (q && (sent || !local(q.p))) h = `<b class="who">${nm(q.p)}</b><span>${sent ? 'Sending…' : q.k === 'hit' ? 'flips or stops on their phone…' : 'is choosing on their phone…'}</span>`;
     else if (q) h = `<b class="who">${nm(q.p)}</b><span>choose on the card sheet.</span>`;
     else h = `<span>${S.over ? 'Game over.' : ''}</span>`;
     $('#info').innerHTML = h;
-    $('#hit').disabled = me == null;
-    $('#stop').disabled = me == null || !q.opts.includes('stop');
+    $('#hit').disabled = turn == null;
+    $('#stop').disabled = turn == null || !q.opts.includes('stop');
   }
-  $('#hit').addEventListener('click', () => { if (ui.q && ui.q.k === 'hit') answer('hit'); });
-  $('#deck').addEventListener('click', () => { if (ui.q && ui.q.k === 'hit') answer('hit'); });
-  $('#stop').addEventListener('click', () => { if (ui.q && ui.q.k === 'hit' && ui.q.opts.includes('stop')) answer('stop'); });
+  const myHit = () => ui.q && ui.q.k === 'hit' && local(ui.q.p);
+  $('#hit').addEventListener('click', () => { if (myHit()) answer('hit'); });
+  $('#deck').addEventListener('click', () => { if (myHit()) answer('hit'); });
+  $('#stop').addEventListener('click', () => { if (myHit() && ui.q.opts.includes('stop')) answer('stop'); });
 
   let lastFlip = null;
   function flipSlot(id) {
@@ -305,7 +329,7 @@ import {snd, play, womp} from './sound.js';
   async function show(ev) {
     const p = ev.p, who = p != null ? nm(p) : '';
     switch (ev.k) {
-      case 'round': $('#slot').innerHTML = ''; lastFlip = null; say(`Round ${ev.r}. ${nm(ev.dealer)} deals one card to each player.`); render(); return T(1000);
+      case 'round': if (ui.sheet === 'endw' || ui.sheet === 'over') closeSheet(); $('#slot').innerHTML = ''; lastFlip = null; say(`Round ${ev.r}. ${nm(ev.dealer)} deals one card to each player.`); render(); return T(1000);
       case 'think': ui.think = p; render(); return T(ev.q.k === 'hit' ? 550 : 750);
       case 'flip': ui.think = null; flipSlot(ev.id); say(`${who} flips ${lbl(ev.id)}.`); render(); return T(750);
       case 'bust': {
@@ -333,7 +357,8 @@ import {snd, play, womp} from './sound.js';
         ui.think = null; render();
         const top = Math.max(...S.pl.map(P => P.score)), last = top >= G.WIN && S.pl.filter(P => P.score === top).length === 1;
         const rows = S.pl.map((P, i) => `<tr><td>${esc(P.name)}</td><td>${S.seven === i ? 'Full Seven ' : P.st === 'bust' ? 'Bust ' : ''}+${ev.rs[i]}</td><td>${P.score}</td></tr>`).join('');
-        const h = `<h2>Round ${S.round} scores</h2>${top >= G.WIN && !last ? '<p>A tie at the top: one more round.</p>' : ''}<table class="sc"><thead><tr><th>Player</th><th>This round</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table><div class="acts"><button class="btn go" type="button" data-end>${last ? 'See the winner' : 'Next round'}</button></div>`;
+        const h = `<h2>Round ${S.round} scores</h2>${top >= G.WIN && !last ? '<p>A tie at the top: one more round.</p>' : ''}<table class="sc"><thead><tr><th>Player</th><th>This round</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table>${guest() ? '<p>The host starts the next round.</p>' : `<div class="acts"><button class="btn go" type="button" data-end>${last ? 'See the winner' : 'Next round'}</button></div>`}`;
+        if (guest()) return openSheet(h, 'endw');
         if (S.pl.every(P => P.bot)) { openSheet(h, 'info'); await T(2500); closeSheet(); return; }
         return new Promise(res => { ui.endRes = res; openSheet(h, 'lock'); });
       }
@@ -341,7 +366,7 @@ import {snd, play, womp} from './sound.js';
         play('win');
         const order = S.pl.map((P, i) => i).sort((a, b) => S.pl[b].score - S.pl[a].score);
         say(`${ev.win.map(nm).join(' and ')} wins the game!`);
-        openSheet(`<h2>${ev.win.map(nm).join(' and ')} wins!</h2><p>After ${S.round} rounds.</p><table class="sc"><thead><tr><th>Player</th><th>Total</th></tr></thead><tbody>${order.map(i => `<tr><td>${nm(i)}</td><td>${S.pl[i].score}</td></tr>`).join('')}</tbody></table><div class="acts"><button class="btn" type="button" data-m="menu">Menu</button><button class="btn go" type="button" data-m="again">Play again</button></div>`, 'info');
+        openSheet(`<h2>${ev.win.map(nm).join(' and ')} wins!</h2><p>After ${S.round} rounds.</p><table class="sc"><thead><tr><th>Player</th><th>Total</th></tr></thead><tbody>${order.map(i => `<tr><td>${nm(i)}</td><td>${S.pl[i].score}</td></tr>`).join('')}</tbody></table><div class="acts">${guest() ? '<button class="btn" type="button" data-m="menu">Leave the room</button>' : `<button class="btn" type="button" data-m="menu">${NET ? 'Close the room' : 'Menu'}</button><button class="btn go" type="button" data-m="again">Play again</button>`}</div>`, guest() ? 'over' : 'info');
         return;
       }
     }
@@ -350,8 +375,8 @@ import {snd, play, womp} from './sound.js';
   // ---- a person chooses: the player for a card, or a card on the table
   function askUI(q) {
     if (q.k === 'hit') return dock();
-    const c = C(q.id), me = q.p;
-    const who = i => i === me ? 'You' : nm(i);
+    const c = C(q.id), asker = q.p;
+    const who = i => i === asker ? 'You' : nm(i);
     let title, body;
     if (q.k === 'give') {
       title = c.t === 'm' ? `Who gets ${label(c)}?` : c.v === 'lifeline' ? 'You already have a Lifeline. Who gets this one?' : `Who do you play ${label(c)} on?`;
@@ -363,7 +388,7 @@ import {snd, play, womp} from './sound.js';
         return cs.length ? `<h3>${who(i) === 'You' ? 'Your line' : nm(i)}</h3><div class="cpick">${cs.map(id => id === q.first ? `<span class="cb sel">${card(C(id))}</span>` : `<button type="button" class="cb" data-a="${id}" aria-label="${esc(label(C(id)))}">${card(C(id))}</button>`).join('')}</div>` : '';
       }).join('');
     }
-    openSheet(`<div class="qh">${card(c)}<div><h2>${nm(me)}: ${title}</h2><p>${rule(c)}</p></div></div>${body}`, 'lock');
+    openSheet(`<div class="qh">${card(c)}<div><h2>${nm(asker)}: ${title}</h2><p>${rule(c)}</p></div></div>${body}`, 'lock');
   }
 
   // ---- sheets, settings, rules
@@ -378,17 +403,27 @@ import {snd, play, womp} from './sound.js';
   function closeInfo() { closeSheet(); if (ui.lockHtml) openSheet(ui.lockHtml, 'lock'); }
   $('#sheet').addEventListener('click', e => {
     const a = e.target.closest('[data-a]'), m = e.target.closest('[data-m]');
-    if (a && ui.res && ui.sheet === 'lock') return answer(+a.dataset.a);
+    if (a && ui.sheet === 'lock') return answer(+a.dataset.a);
     if (e.target.closest('[data-end]') && ui.endRes) { const r = ui.endRes; ui.endRes = null; ui.lockHtml = null; closeSheet(); return r(); }
     if (m) {
       const k = m.dataset.m;
       if (k === 'close') return closeInfo();
-      if (k === 'menu' || k === 'quit') return home();
+      if (k === 'menu' || k === 'quit') return NET ? leave() : home();
+      if (k === 'host' || k === 'join') return roomGo(k);
+      if (k === 'leave') return leave();
+      if (k === 'link') return shareLink();
+      if (k === 'deal') return deal();
       if (k === 'again') { S = G.newGame(S.pl.map(P => ({name: P.name, bot: P.bot})), Date.now(), S.ed); return run(); }
     }
     if (e.target.id === 'sheet' && ui.sheet === 'info') closeInfo();
   });
   $('#sheet').addEventListener('change', e => {
+    if (e.target.id?.startsWith('l-') && NET?.host && !NET.seats) {
+      const v = e.target.value;
+      if (e.target.id === 'l-bots') NET.bots = +v; else if (e.target.id === 'l-lv') NET.level = v; else NET.ed = v;
+      sendLobby(); lobbyList(); saveRoom();
+      return;
+    }
     const k = {'o-snd': 'sound', 'o-odds': 'odds', 'o-fast': 'fast'}[e.target.id];
     if (!k) return;
     prefs[k] = e.target.checked;
@@ -400,8 +435,8 @@ import {snd, play, womp} from './sound.js';
     <label class="opt"><input type="checkbox" id="o-snd"${prefs.sound ? ' checked' : ''}>Sound</label>
     <label class="opt"><input type="checkbox" id="o-odds"${prefs.odds ? ' checked' : ''}>Show the chance of a repeat</label>
     <label class="opt"><input type="checkbox" id="o-fast"${prefs.fast ? ' checked' : ''}>Quick computer players</label>
-    <p>The game is saved after every turn. Quit and come back with Continue.</p>
-    <div class="acts"><button class="btn" type="button" data-m="quit">Quit to menu</button><button class="btn go" type="button" data-m="close">Done</button></div>`, 'info'));
+    <p>${NET ? `You are in room ${NET.code}.` : 'The game is saved after every turn. Quit and come back with Continue.'}</p>
+    <div class="acts"><button class="btn" type="button" data-m="quit">${NET ? (NET.host ? 'Close the room' : 'Leave the room') : 'Quit to menu'}</button><button class="btn go" type="button" data-m="close">Done</button></div>`, 'info'));
   const uniq = list => { const s = new Set(); return list.filter(c => { const k = c.t + c.v + c.sp; return !s.has(k) && s.add(k); }); };
   $('#rulesb').addEventListener('click', () => {
     const cs = uniq(deckOf(S.ed).map(i => C(i)).filter(c => c.sp || c.t !== 'n'));
@@ -418,7 +453,150 @@ import {snd, play, womp} from './sound.js';
   });
   function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 2600); }
 
-  home();
+  // ---- online rooms: the host's phone runs the game and the computer players; friends' phones show the table and send answers
+  // shortcut: every phone gets the whole table, deck order included; fine among friends, send each phone less if strangers ever play
+  const lsDel = k => { try { localStorage.removeItem(k); } catch (e) {} };
+  const clean = t => String(t || '').replace(/[<>&"']/g, '').trim().slice(0, 12);
+  const myId = lsGet('womp-id') || (() => { const id = Math.random().toString(36).slice(2, 10); lsSet('womp-id', id); return id; })();
+  const myName = () => clean(prefs.name) || 'Player';
+  const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => 'ABCDEFGHJKMNPQRSTUVWXYZ'[b % 23]).join('');
+  const OK = '<div class="acts"><button class="btn go" type="button" data-m="close">OK</button></div>';
+  function roomForm(code) {
+    const host = code == null;
+    openSheet(`<h2>${host ? 'Host a room' : 'Join a room'}</h2>${host ? '' : `<label class="fl">Room code<input type="text" id="rcode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(code)}"></label>`}<label class="fl">Your name<input type="text" id="rname" maxlength="12" autocomplete="nickname" value="${esc(prefs.name || '')}"></label><p class="warn" id="rerr" role="alert"></p><div class="acts"><button class="btn" type="button" data-m="close">Cancel</button><button class="btn go" type="button" data-m="${host ? 'host' : 'join'}">${host ? 'Open the room' : 'Join'}</button></div>`, 'info');
+  }
+  $('#hostb').addEventListener('click', () => roomForm(null));
+  $('#joinb').addEventListener('click', () => roomForm(''));
+  function roomGo(k) {
+    const n = clean($('#rname').value);
+    if (n) { prefs.name = n; lsSet('womp-prefs', prefs); }
+    if (k === 'host') return enter(newCode(), true);
+    const code = $('#rcode').value.toUpperCase().replace(/[^A-Z]/g, '');
+    if (code.length !== 5) { $('#rerr').textContent = 'The code has 5 letters.'; return; }
+    enter(code, false);
+  }
+  function lobbySheet() {
+    const H = NET.host, opt = (v, t, on) => `<option value="${v}"${on ? ' selected' : ''}>${t}</option>`;
+    openSheet(`<h2>${H ? 'Your room' : 'Room'}</h2><p class="rcode">${NET.code}</p><p>${H ? 'Friends open Womp, tap Join a room and type this code, or open the link you send them. Keep Womp open on this phone: it runs the game.' : 'Waiting for the host to deal…'}</p><p id="nst"></p><ol class="wl" id="who"></ol>` +
+      (H ? `<label class="fl">Computer players<select id="l-bots">${[0, 1, 2, 3, 4, 5, 6, 7].map(v => opt(v, v || 'None', v === NET.bots)).join('')}</select></label><label class="fl">How they play<select id="l-lv">${opt('easy', 'Easy', NET.level === 'easy')}${opt('normal', 'Normal', NET.level === 'normal')}</select></label><label class="fl">Deck<select id="l-ed">${Object.entries(EDITIONS).map(([k, e]) => opt(k, `${e.name} (${deckOf(k).length} cards)`, k === NET.ed)).join('')}</select></label>` : '') +
+      `<div class="acts"><button class="btn" type="button" data-m="leave">Leave</button>${H ? '<button class="btn" type="button" data-m="link">Send link</button><button class="btn go" type="button" id="dealb" data-m="deal">Deal</button>' : ''}</div>`, 'lobby');
+    lobbyList();
+  }
+  function lobbyList() {
+    if (!NET || !$('#who')) return;
+    const hum = NET.players.length, nb = Math.min(NET.bots, 8 - hum);
+    $('#who').innerHTML = NET.players.map(p => `<li>${esc(p.name)}${p.id === myId ? ' (you)' : ''}</li>`).join('') + `<li>Computer (${NET.level})</li>`.repeat(nb);
+    $('#nst').textContent = NET.st === 'online' ? `${hum + nb} of 8 seats · ${EDITIONS[NET.ed].name} deck` : 'Connecting…';
+    if ($('#dealb')) $('#dealb').disabled = hum + nb < 2 || NET.st !== 'online';
+  }
+  async function shareLink() {
+    const url = location.href.split(/[?#]/)[0] + '?room=' + NET.code;
+    try { if (navigator.share) await navigator.share({title: 'Womp', text: `Join my Womp room: ${NET.code}`, url}); else { await navigator.clipboard.writeText(url); toast('Link copied'); } } catch (e) { toast(url); }
+  }
+  function view() { $('#home').hidden = true; $('#app').hidden = false; render(); }
+  async function enter(code, host, R) {
+    home();
+    const me_ = NET = {code, host, players: R?.players || (host ? [{id: myId, name: myName()}] : []), seats: R?.seats || null, bots: R?.bots ?? 0, level: R?.level || 'normal', ed: R?.ed || setup.ed, st: 'connecting'};
+    if (R?.S?.pl && R.seats) { S = R.S; me = R.seats[myId] ?? 0; if (host) run(); else view(); } else lobbySheet();
+    saveRoom();
+    try {
+      const m = await import('./net.js');
+      if (NET !== me_) return;
+      NET.R = await m.openRoom(code, {
+        msg: x => { if (NET === me_) try { onNet(x); } catch (e) { console.warn('Bad room message', e); } },
+        status: st => { if (NET !== me_) return; NET.st = st; if (st === 'online') hello(); lobbyList(); meta(); }
+      });
+      if (NET !== me_) NET.R.close();
+    } catch (e) {
+      if (NET === me_) { leave(); openSheet(`<h2>Can't reach the room</h2><p>This page can't connect to the internet relay. Open Womp from its web address in Safari and try again.</p>${OK}`, 'info'); }
+    }
+  }
+  function leave() {
+    if (!NET) return;
+    const R = NET.R;
+    R?.send({t: NET.host ? 'bye' : 'leave', f: myId});
+    setTimeout(() => R?.close(), 800);
+    clearTimeout(NET.wt); NET = null;
+    lsDel('womp-room');
+    home();
+  }
+  // the host saves only where the engine can resume (round start, before a turn); a friend saves what it last saw
+  const saveRoom = () => NET && lsSet('womp-room', {v: 1, code: NET.code, host: NET.host, players: NET.players, seats: NET.seats, bots: NET.bots, level: NET.level, ed: NET.ed, S: NET.seats ? S : null, at: Date.now()});
+  function hello() {
+    if (NET.host) return NET.seats ? share() : sendLobby();
+    NET.heard = false; NET.R.send({t: 'join', f: myId, name: myName()});
+    // the host may be on another relay: move on if nobody answers
+    clearTimeout(NET.wt); NET.wt = setTimeout(() => { if (NET && !NET.host && !NET.heard) NET.R.next(); }, 6000);
+  }
+  const sendLobby = () => NET?.R?.send({t: 'lobby', f: myId, players: NET.players, bots: NET.bots, level: NET.level, ed: NET.ed});
+  function share(ev) {
+    if (NET?.host && NET.seats && NET.R && S) NET.R.send({t: 'state', f: myId, seats: NET.seats, S, ev: ev || null, q: ui.q, qid: ui.qid});
+  }
+  function deal() {
+    if (!NET?.host) return;
+    const hum = NET.players.length, nb = Math.min(NET.bots, 8 - hum);
+    if (hum + nb < 2 || NET.st !== 'online') return;
+    const names = [];
+    const pl = NET.players.map(p => { let n = p.name || 'Friend', k = 2; const b = n.slice(0, 9); while (names.includes(n)) n = b + ' ' + k++; names.push(n); return {name: n, bot: null}; });
+    BOTS.filter(n => !names.includes(n)).slice(0, nb).forEach(n => pl.push({name: n, bot: NET.level}));
+    NET.seats = Object.fromEntries(NET.players.map((p, i) => [p.id, i]));
+    me = 0;
+    S = G.newGame(pl, Date.now(), NET.ed);
+    run();
+  }
+  function onNet(m) {
+    if (!m || m.f === myId || (m.to && m.to !== myId)) return;
+    if (NET.host) {
+      const seat = NET.seats && Object.hasOwn(NET.seats, m.f) ? NET.seats[m.f] : null;
+      if (m.t === 'join') {
+        if (NET.seats) return seat != null ? share() : NET.R.send({t: 'full', f: myId, to: m.f});
+        const p = NET.players.find(p => p.id === m.f);
+        if (p) p.name = clean(m.name) || 'Friend'; else if (NET.players.length < 8) NET.players.push({id: String(m.f), name: clean(m.name) || 'Friend'}); else return NET.R.send({t: 'full', f: myId, to: m.f});
+        sendLobby(); lobbyList(); saveRoom();
+      }
+      if (m.t === 'ans' && seat != null) { if (ui.res && ui.q?.p === seat && m.qid === ui.qid) answer(m.v); else share(); }
+      if (m.t === 'leave') {
+        if (!NET.seats) { NET.players = NET.players.filter(p => p.id !== m.f); sendLobby(); lobbyList(); saveRoom(); }
+        else if (seat != null && S && !S.over && !S.pl[seat].bot) {
+          S.pl[seat].bot = 'normal';
+          toast(`${S.pl[seat].name} left: a computer plays for them.`);
+          // the engine asks again, and now the computer answers
+          if (ui.res && ui.q?.p === seat) answer(null); else render();
+        }
+      }
+      return;
+    }
+    if (m.t === 'lobby' || m.t === 'state' || m.t === 'full') NET.heard = true;
+    if (m.t === 'lobby' && !NET.seats && Array.isArray(m.players)) {
+      NET.players = m.players.slice(0, 8).map(p => ({id: String(p.id), name: clean(p.name) || 'Friend'}));
+      NET.bots = Math.min(7, Math.max(0, m.bots | 0)); NET.level = m.level === 'easy' ? 'easy' : 'normal'; NET.ed = EDITIONS[m.ed] ? m.ed : 'vengeance';
+      lobbyList();
+    }
+    if (m.t === 'state') onState(m);
+    if (m.t === 'full') { leave(); openSheet(`<h2>Can't join</h2><p>That room is full, or its game has already started.</p>${OK}`, 'info'); }
+    if (m.t === 'bye') { leave(); openSheet(`<h2>Room closed</h2><p>The host closed the room.</p>${OK}`, 'info'); }
+  }
+  // a friend's phone: show the table the host sent, play its event, and ask this phone's player when it is their move
+  function onState(m) {
+    const k = m.seats?.[myId];
+    if (typeof k !== 'number' || !Array.isArray(m.S?.pl) || !m.S.pl[k]) return;
+    NET.seats = m.seats; S = m.S; me = k;
+    const q = m.q && Array.isArray(m.q.opts) ? m.q : null, fresh = m.qid !== ui.qid;
+    ui.q = q; ui.qid = m.qid;
+    if (ui.sheet === 'lobby' || (ui.sheet === 'lock' && !(q && q.p === me))) { ui.lockHtml = null; closeSheet(); }
+    if ($('#app').hidden) { $('#slot').innerHTML = ''; view(); }
+    if (m.ev) show(m.ev); else { if (q) ui.think = null; render(); }
+    if (q && q.p === me && fresh) askUI(q);
+    saveRoom();
+  }
+
+  // ---- start: a join link, a room this phone was in (iOS reloads pages left in the background), or the first screen
+  {
+    const q = new URLSearchParams(location.search).get('room')?.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5), R = lsGet('womp-room');
+    if (q) try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    if (R?.v === 1 && Date.now() - R.at < 3 * 3600e3 && (!q || q === R.code)) enter(R.code, R.host, R);
+    else { lsDel('womp-room'); home(); if (q) roomForm(q); }
+  }
   // the home-screen copy works offline
   if ('serviceWorker' in navigator && location.hostname.endsWith('github.io')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

@@ -1,6 +1,6 @@
 // Offline support: try the network first so updates arrive, fall back to the cached copy.
-const CACHE = 'womp-v1';
-const FILES = ['./', './index.html', './game.js', './cards.js', './cards.css', './sound.js', './sounds/flip.mp3', './sounds/slide.mp3', './sounds/win.mp3', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
+const CACHE = 'womp-v2';
+const FILES = ['./', './index.html', './game.js', './net.js', './cards.js', './cards.css', './sound.js', './sounds/flip.mp3', './sounds/slide.mp3', './sounds/win.mp3', './manifest.webmanifest', './icon-180.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
   self.skipWaiting();
