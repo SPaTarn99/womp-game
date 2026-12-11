@@ -12,8 +12,9 @@
 .card .in{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d;transition:transform .55s cubic-bezier(.25,1.3,.45,1);transform:rotateY(180deg)}
 .card.up .in{transform:rotateY(0deg)}
 .fc,.bk{position:absolute;inset:0;border-radius:8cqw;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.bk{transform:rotateY(180deg);background:repeating-radial-gradient(circle at 50% 50%,#ee4b2b 0 5cqw,#f46a4c 5cqw 9cqw);box-shadow:inset 0 0 0 3.5cqw #fff6ee,0 1px 0 rgba(29,26,43,.25),0 4px 10px rgba(150,30,10,.35)}
-.wm{font-family:'Bagel Fat One',system-ui,sans-serif;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-14deg);padding:3cqw 7cqw 4cqw;border-radius:40cqw;background:#fff6ee;color:#d63a1c;font-size:21cqw;line-height:1;white-space:nowrap;box-shadow:0 1.2cqw 0 #b92f14}
+.bk{transform:rotateY(180deg);background:repeating-linear-gradient(-30deg,#ee4b2b 0 7cqw,#f25a38 7cqw 14cqw);box-shadow:inset 0 0 0 3.5cqw #fff6ee,inset 0 0 0 5.6cqw #ee4b2b,inset 0 0 0 6.4cqw #fff6eeaa,0 1px 0 rgba(29,26,43,.25),0 4px 10px rgba(150,30,10,.35)}
+/* the back's W, drawn like the numbers (the user's pick F, 2026-12-12) */
+.wm{position:absolute;left:50%;top:50%;transform:translate(-50%,-52%) rotate(-8deg);font:400 74cqw/1 'Luckiest Guy',system-ui,sans-serif;color:#fff6ee;-webkit-text-stroke:5.5cqw #1d1a2b;paint-order:stroke fill;text-shadow:0 4.5cqw 0 #1d1a2b}
 
 /* faces; the shadow takes the card's own colour */
 .fc{--k:oklch(50% .16 var(--h,250));--k2:oklch(68% .16 var(--h,250));--face:#fffdf9;background:var(--face);color:var(--k);box-shadow:0 1px 0 rgba(29,26,43,.25),0 4px 10px color-mix(in oklab,var(--k) 40%,rgba(8,14,60,.4))}
@@ -79,7 +80,6 @@
   .cat .big{font-size:calc(54cqw * var(--nz,1));top:55%}
   .clover .big{font-size:calc(40cqw * var(--nz2,1));top:52%}
   .ico{width:60cqw;height:60cqw;top:50%;padding:6cqw}
-  .wm{font-size:26cqw;padding:2cqw 5cqw 3cqw}
   .framed .fc::before{inset:5cqw;border-width:2.6cqw;border-radius:6cqw}
   .framed .fc::after{display:none}
   .framed .big{-webkit-text-stroke-width:7cqw;text-shadow:0 4cqw 0 #1d1a2b}

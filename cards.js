@@ -81,7 +81,7 @@ export function face(c) {
   }
   return `<div class="fc act${CLASSIC_ACT.has(c.v) ? ' cl' : ''}"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICON[c.v]}</svg><em class="tag">${ACTS[c.v].name}</em></div>`;
 }
-export const back = '<div class="bk"><span class="wm">Womp</span></div>';
+export const back = '<div class="bk"><span class="wm">W</span></div>';
 // up: face showing; add or remove the class "up" to flip it
 export const card = (c, up = true, cls = '') =>
   `<div class="card ${up ? 'up' : ''} ${cls}" data-id="${c.id}" role="img" aria-label="${label(c)}"><div class="in">${face(c)}${back}</div></div>`;
